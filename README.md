@@ -21,13 +21,23 @@ npm test
 C = C_exit + C_entry + T, S = (f_X - f_Y) x V_Y, payback t* = C / S, N(H) = S x H - C.
 Classes: PAYS_BACK, NOT_WITHIN_HORIZON, NEVER, DEPENDS, INCOMPLETE. Flags never change the class.
 
-## Data layer (Phase 2)
+## Data layer (Phase 2, Cloudflare)
 
-- `supabase/migrations/0001_init.sql`: two tables, `curated_records` (slow, hand-reviewed) and `live_quotes` (fast, with source and fetch time). Row-level security allows anonymous reads only.
-- `supabase/seed.sql`: curated rows from the approved Phase 0 tables. Each has a source URL, a review date and a confidence level. BUIDL and the Coinbase fee tier are marked `unconfirmed`.
-- `supabase/functions/quotes`: Edge Function that fetches public order books (Coinbase, Kraken, Binance.US), caches them for 60 seconds, rate-limits per IP, and falls back to the last good snapshot with a stale flag. No exchange key is used. The service-role key is read only from the function's environment.
+One Cloudflare Worker serves the built app (static assets) and a read-only API, backed by D1.
+
+- `cloudflare/migrations/0001_init.sql`: two tables, `curated_records` (slow, hand-reviewed) and `live_quotes` (fast, with source and fetch time).
+- `cloudflare/seed.sql`: curated rows from the approved Phase 0 tables. Each has a source URL, a review date and a confidence level. BUIDL and the Coinbase fee tier are marked `unconfirmed`.
+- `worker/src/index.ts`: `GET /api/curated` and `GET /api/quotes`. GET only, so the public is read-only. Quotes come from the public Coinbase, Kraken and Binance.US order books (no key), are cached 60 seconds, rate-limited per IP, and fall back to the last good snapshot with a stale flag, or an unknown line. No secret is read by the Worker.
 - `src/engine/book.ts`: the browser walks the book at the user's size. The amount never reaches a server.
-- `scripts/check-no-keys.mjs`: runs before every build and fails it if a service-role key or secret appears in client code.
-- `.github/workflows/keepalive.yml`: twice a week, reads the curated table and refreshes `public/snapshot.json`, which keeps the free-tier project awake and gives the app a fallback if it pauses.
+- `scripts/check-no-keys.mjs`: runs before every build and fails it if a secret appears in client code.
 
-Setup: create a Supabase project, run the migration then the seed, deploy the function, copy `.env.example` to `.env.local`, and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as repository secrets.
+Run locally:
+
+```
+npm install
+npx wrangler d1 execute DB --local --file=cloudflare/migrations/0001_init.sql
+npx wrangler d1 execute DB --local --file=cloudflare/seed.sql
+npm run build && npx wrangler dev --local
+```
+
+Deploy: create the D1 database (`npx wrangler d1 create true-cost-switcher`), paste its id into `wrangler.toml`, run the migration and seed with `--remote`, then `npm run build && npx wrangler deploy`. Or connect the repo in the Cloudflare dashboard (Workers Builds) with build command `npm run build` and deploy command `npx wrangler deploy`.

@@ -1,8 +1,8 @@
--- Curated rows from the approved Phase 0 tables (Table A and Table B), reviewed 2026-12-09.
+-- Curated rows from the approved Phase 0 tables (Table A and Table B), reviewed 2026-12-09. (D1 / SQLite syntax.)
 -- Rates are decimal fractions. A real zero is 0, not missing. confidence says how the figure was verified.
 -- Do not add a figure here that has no source_url.
 
-insert into public.curated_records (record_type, key, data, source_url, retrieved_at, last_reviewed, confidence, notes) values
+INSERT INTO curated_records (record_type, key, data, source_url, retrieved_at, last_reviewed, confidence, notes) values
 ('instrument', 'BTC', '{"exposure_group":"BTC spot","instrument_type":"crypto","ratio_gross":"0","ratio_net":"0","trades_on_exchange":true,"eligibility":"retail","settlement_days":0}',
   'https://www.irs.gov/taxtopics/tc409', '2026-12-09T18:00:00Z', '2026-12-09', 'verified', 'Raw BTC has no fund fee. Zero is real.'),
 ('instrument', 'ETH', '{"exposure_group":"ETH spot","instrument_type":"crypto","ratio_gross":"0","ratio_net":"0","trades_on_exchange":true,"eligibility":"retail","settlement_days":0}',
@@ -27,6 +27,6 @@ insert into public.curated_records (record_type, key, data, source_url, retrieve
   'https://www.binance.us/en/fee', '2026-12-09T18:00:00Z', '2026-12-09', 'secondary', 'Read as a search result, not opened.'),
 ('tax_rule', 'us_2026_federal', '{"holding_period_long_term":"more than one year","ltcg_0_max_single":"49450","ltcg_15_max_single":"545500","ltcg_0_max_mfj":"98900","ltcg_15_max_mfj":"613700","niit_threshold_single":"200000","niit_threshold_mfj":"250000","niit_rate":"0.038","capital_loss_limit":"3000","crypto_wash_sale_applies":false}',
   'https://www.irs.gov/pub/irs-drop/rp-25-32.pdf', '2026-12-09T18:00:00Z', '2026-12-09', 'verified', 'Rev. Proc. 2025-32. NIIT 3.8% rate is from the statute, not stated on the IRS page opened. Short-term bracket table not yet extracted. Crypto wash-sale extension bills are proposals, not law.')
-on conflict (record_type, key) do update set
+ON CONFLICT (record_type, key) DO UPDATE SET
   data = excluded.data, source_url = excluded.source_url, retrieved_at = excluded.retrieved_at,
   last_reviewed = excluded.last_reviewed, confidence = excluded.confidence, notes = excluded.notes;

@@ -1,5 +1,3 @@
-import { supabase } from "./supabase";
-
 export interface CuratedRecord {
   record_type: "instrument" | "venue_fee" | "tax_rule";
   key: string;
@@ -11,27 +9,18 @@ export interface CuratedRecord {
   notes: string | null;
 }
 
-export type LoadStatus =
-  | { kind: "live"; records: CuratedRecord[] }
-  | { kind: "snapshot"; records: CuratedRecord[]; snapshotAt: string }
-  | { kind: "unavailable"; reason: string };
+export type LoadStatus = { kind: "live"; records: CuratedRecord[] } | { kind: "unavailable"; reason: string };
 
-/** Live read from Supabase; on failure fall back to the static last-known-good snapshot; otherwise say so. Never a guess. */
+/** Reads curated records from the Worker API. If it does not answer, say so. Never a guess. */
 export async function loadCurated(): Promise<LoadStatus> {
-  if (supabase) {
-    const { data, error } = await supabase.from("curated_records").select("*").order("record_type").order("key");
-    if (!error && data) return { kind: "live", records: data as CuratedRecord[] };
-  }
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}snapshot.json`);
-    if (res.ok) {
-      const snap = (await res.json()) as { snapshotAt: string; records: CuratedRecord[] };
-      return { kind: "snapshot", records: snap.records, snapshotAt: snap.snapshotAt };
-    }
+    const res = await fetch("/api/curated");
+    if (!res.ok) return { kind: "unavailable", reason: `The data service answered ${res.status}.` };
+    const body = (await res.json()) as { records: CuratedRecord[] };
+    return { kind: "live", records: body.records };
   } catch {
-    /* fall through */
+    return { kind: "unavailable", reason: "The data service did not answer." };
   }
-  return { kind: "unavailable", reason: supabase ? "The data service did not answer and no snapshot is published yet." : "No data service is configured." };
 }
 
 /** A curated field not reviewed in 35 days is stale (Spec v2, section 9). */

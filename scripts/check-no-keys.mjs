@@ -24,7 +24,8 @@ for (const r of roots) {
   for (const f of files(r)) {
     const text = readFileSync(f, "utf8");
     if (/service_role/i.test(text)) problems.push(`${f}: mentions service_role`);
-    if (/SUPABASE_SERVICE_ROLE_KEY/.test(text)) problems.push(`${f}: names the service-role key variable`);
+    if (/CLOUDFLARE_API_TOKEN|CF_API_TOKEN|CLOUDFLARE_API_KEY/.test(text)) problems.push(`${f}: names a Cloudflare credential variable`);
+    if (/cfut_[A-Za-z0-9]{20,}/.test(text)) problems.push(`${f}: contains a Cloudflare API token`);
     for (const m of text.matchAll(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g)) {
       if (jwtRole(m[0]) === "service_role") problems.push(`${f}: contains a service-role token`);
     }

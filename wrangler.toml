@@ -1,0 +1,17 @@
+name = "true-cost-switcher"
+main = "worker/src/index.ts"
+compatibility_date = "2025-09-01"
+
+# The built app (npm run build) is served as static assets; only /api/* runs the Worker first.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Create with: npx wrangler d1 create true-cost-switcher, then paste the database_id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "true-cost-switcher"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "cloudflare/migrations"

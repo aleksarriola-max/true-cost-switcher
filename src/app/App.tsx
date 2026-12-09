@@ -22,9 +22,6 @@ export function App() {
         {status?.kind === "unavailable" && <p className="text-amber-700">Data unavailable: {status.reason}</p>}
         {status && status.kind !== "unavailable" && (
           <>
-            {status.kind === "snapshot" && (
-              <p className="mb-2 text-amber-700">Showing a saved snapshot from {status.snapshotAt}, not live data.</p>
-            )}
             <ul className="divide-y divide-slate-200 rounded border border-slate-200">
               {status.records.map((r) => (
                 <li key={`${r.record_type}:${r.key}`} className="flex items-baseline justify-between gap-4 p-3 text-sm">
