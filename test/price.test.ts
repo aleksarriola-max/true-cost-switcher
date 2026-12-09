@@ -59,19 +59,22 @@ describe("migrations are the curated source", () => {
     expect(v.data.exit_fee).toBe("0");
     expect(v.data.purchase_fee).toBe("0");
     expect(v.confidence).toBe("verified");
-    expect(v.source_url).toContain("sec.gov");
+    expect(v.source_url).toContain("vanguard.com");
+    expect(v.last_reviewed).toBe("2026-04-28");
   });
 });
 
 describe("BTC to IBIT on Coinbase", () => {
-  it("is INCOMPLETE until the ETF spread is entered (IBIT's spread is not in the curated data)", () => {
+  it("prices IBIT's spread from the curated 30-day median (half of 0.02%) with no user input", () => {
     const r = price(form(), ctx([quote("coinbase", "BTC")]));
-    expect(r.verdict?.class).toBe("INCOMPLETE");
-    expect(r.verdict?.missing).toEqual(["Y2"]);
+    expect(r.verdict?.class).not.toBe("INCOMPLETE");
+    const y2 = r.verdict!.lines.find((l) => l.id === "Y2")!;
+    expect(y2.kind).toBe("curated");
+    expect(y2.source?.url).toContain("ishares.com");
   });
 
-  it("prices every line once the user enters the spread, and the total adds up from the lines", () => {
-    const r = price(form({ spreadY: "0.02" }), ctx([quote("coinbase", "BTC")]));
+  it("prices every line from sourced data, and the total adds up from the lines", () => {
+    const r = price(form(), ctx([quote("coinbase", "BTC")]));
     const v = r.verdict!;
     expect(v.class).not.toBe("INCOMPLETE");
     const sum = v.lines.filter((l) => l.state === "value" || l.state === "zero").reduce((a, l) => a.plus(l.value!), new D(0));
@@ -171,5 +174,20 @@ describe("eligibility and tax rate", () => {
   it("rejects the same instrument twice and a non-positive amount", () => {
     expect(buildInput(form({ y: "BTC" }), ctx()).errors.join(" ")).toContain("different");
     expect(buildInput(form({ amount: "0" }), ctx()).errors.join(" ")).toContain("amount");
+  });
+});
+
+describe("2026 ordinary brackets", () => {
+  it("are in the curated tax rule with all seven rates", () => {
+    const t = ctx().curated.find((r) => r.record_type === "tax_rule")!;
+    expect(t.data.ordinary_brackets.map((b: any) => b.rate)).toEqual(["10", "12", "22", "24", "32", "35", "37"]);
+    expect(t.data.ordinary_brackets[2]).toMatchObject({ single_over: "50400", mfj_over: "100800" });
+  });
+  it("a short-term rate chosen from the table feeds the T line", () => {
+    const f = form({ x: "IBIT", y: "BTC" });
+    f.tax.term = "short";
+    f.tax.shortTermRate = "24";
+    const r = price(f, ctx([quote("coinbase", "BTC")]));
+    expect(r.built.taxRate?.base).toBe("0.24");
   });
 });

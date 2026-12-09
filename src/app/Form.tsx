@@ -22,6 +22,7 @@ export function Form({ form, setForm, curated, now }: Props) {
   const conv = conversionAvailable(form, { curated, quotes: [], now });
   const needSpread = (i: CuratedRow | undefined) => i?.data.instrument_type === "etf" && i.data.median_spread_30d === undefined;
   const t = form.tax;
+  const brackets: { rate: string; single_over: string; mfj_over: string }[] = curated.find((r) => r.record_type === "tax_rule")?.data.ordinary_brackets ?? [];
 
   const picker = (which: "x" | "y", title: string) => {
     const inst = which === "x" ? x : y;
@@ -152,9 +153,16 @@ export function Form({ form, setForm, curated, now }: Props) {
                     </div>
                   ) : (
                     <div>
-                      <label className={label} htmlFor="str">Your marginal ordinary income rate (percent)</label>
-                      <input id="str" inputMode="decimal" className={input} value={t.shortTermRate} onChange={(e) => setTax({ shortTermRate: e.target.value })} />
-                      <p className={hint}>Short-term gains are taxed as ordinary income. The bracket table is not built in yet, so enter your rate.</p>
+                      <label className={label} htmlFor="str">Your marginal ordinary income rate</label>
+                      <select id="str" className={input} value={t.shortTermRate} onChange={(e) => setTax({ shortTermRate: e.target.value })}>
+                        <option value="">Choose your bracket</option>
+                        {brackets.map((b) => (
+                          <option key={b.rate} value={b.rate}>
+                            {b.rate}% (taxable income over ${Number(b.single_over).toLocaleString("en-US")} single, ${Number(b.mfj_over).toLocaleString("en-US")} joint)
+                          </option>
+                        ))}
+                      </select>
+                      <p className={hint}>Short-term gains are taxed as ordinary income, on top of your other income. 2026 brackets, IRS Rev. Proc. 2025-32. Pick the bracket your gain would mostly fall in.</p>
                     </div>
                   )}
                   <label className="flex items-center gap-2 text-sm">
