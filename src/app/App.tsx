@@ -20,6 +20,7 @@ export function App() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [now, setNow] = useState(() => new Date().toISOString());
   const [copied, setCopied] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
 
   useEffect(() => { void loadCurated().then(setStatus); }, []);
   const records = status?.kind === "live" ? status.records : [];
@@ -35,6 +36,7 @@ export function App() {
       if (!live) return;
       setQuotes(qs.filter((q): q is Quote => q !== null));
       setNow(new Date().toISOString());
+      setLoadedKey(needKey);
     });
     return () => { live = false; };
   }, [needKey, status]);
@@ -68,7 +70,8 @@ export function App() {
           <>
             <Form form={form} setForm={setForm} curated={records} now={now} />
             {priced?.errors.length ? <p className="text-sm text-rose-700">{priced.errors.join(" ")}</p> : null}
-            {priced?.verdict && <Receipt v={priced.verdict} unpriced={priced.built.input.context?.unpriced ?? []} taxRate={priced.built.taxRate} />}
+            {priced?.verdict && loadedKey !== needKey && <p role="status" className="text-sm text-slate-600">Loading live prices…</p>}
+            {priced?.verdict && loadedKey === needKey && <Receipt v={priced.verdict} unpriced={priced.built.input.context?.unpriced ?? []} taxRate={priced.built.taxRate} />}
             {snap && (
               <p className="text-xs text-slate-500">Shared result: calculated {snap.at.slice(0, 19).replace("T", " ")} ({snap.verdict}); the receipt above was recalculated now at {now.slice(0, 19).replace("T", " ")}.</p>
             )}

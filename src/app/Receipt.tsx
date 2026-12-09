@@ -60,7 +60,7 @@ function Row({ l }: { l: ReceiptLine }) {
         <span className="font-medium">{l.id} · {l.label}</span>
         <span className="tabular-nums">{amount}</span>
       </div>
-      <div className="text-xs text-slate-600">{l.state === "na" || l.state === "zero" ? l.reason : l.formula}</div>
+      <div className="text-xs text-slate-600">{l.state === "na" ? l.reason : l.kind === "fetched" && l.state !== "unknown" ? "Measured from the live order book at your size" : l.kind === "user" && l.state !== "unknown" && /fixed|Amount is 0/.test(l.formula) ? "Entered by you" : l.state === "zero" ? l.reason ?? l.formula : l.formula}</div>
       {(l.state === "value" || l.state === "zero") && <SourceCell l={l} />}
     </li>
   );
