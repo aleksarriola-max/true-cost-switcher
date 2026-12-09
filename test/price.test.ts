@@ -230,3 +230,28 @@ describe("bank withdrawal (X6)", () => {
     expect(etf.lines.find((l) => l.id === "X6")!.state).toBe("na");
   });
 });
+
+describe("added ETFs", () => {
+  it("SPY, VTI and FBTC are in the curated data with sources and dates", () => {
+    const c = ctx().curated;
+    for (const k of ["SPY", "VTI", "FBTC"]) {
+      const r = c.find((x) => x.key === k)!;
+      expect(r.source_url).toMatch(/^https:\/\//);
+      expect(r.last_reviewed).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+    expect(c.find((x) => x.key === "SPY")!.data.ratio_net).toBe("0.000945");
+  });
+  it("VOO to SPY saves nothing and reports it: S is negative", () => {
+    const f = form({ x: "VOO", y: "SPY", spreadX: "0.01" });
+    const v = price(f, ctx()).verdict!;
+    expect(v.class).toBe("NEVER");
+  });
+  it("IBIT to FBTC has equal fees, so it never pays back, and FBTC's spread is priced from its source", () => {
+    const v = price(form({ x: "IBIT", y: "FBTC" }), ctx()).verdict!;
+    expect(v.lines.find((l) => l.id === "Y2")!.kind).toBe("curated");
+    expect(v.class).toBe("NEVER");
+  });
+  it("VTI needs the user's spread before it prices", () => {
+    expect(price(form({ x: "VOO", y: "VTI", spreadX: "0.01" }), ctx()).verdict!.missing).toEqual(["Y2"]);
+  });
+});
