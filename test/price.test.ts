@@ -191,3 +191,22 @@ describe("2026 ordinary brackets", () => {
     expect(r.built.taxRate?.base).toBe("0.24");
   });
 });
+
+describe("ETH to ETHA and back", () => {
+  it("ETH to ETHA prices every line from sourced data (curated ETHA spread, live ETH book)", () => {
+    const v = price(form({ x: "ETH", y: "ETHA" }), ctx([quote("coinbase", "ETH")])).verdict!;
+    expect(v.class).not.toBe("INCOMPLETE");
+    const y2 = v.lines.find((l) => l.id === "Y2")!;
+    expect(y2.kind).toBe("curated");
+    // Half of ETHA's 0.02% median spread on the cash that reaches ETHA.
+    expect(v.lines.find((l) => l.id === "X1")!.value).toBe("90.00");
+    const sum = v.lines.filter((l) => l.state === "value" || l.state === "zero").reduce((a, l) => a.plus(l.value!), new D(0));
+    expect(v.C).toBe(sum.toFixed(2));
+  });
+
+  it("ETHA to ETH is INCOMPLETE without a quote and names the crypto buy lines", () => {
+    const v = price(form({ x: "ETHA", y: "ETH" }), ctx([])).verdict!;
+    expect(v.class).toBe("INCOMPLETE");
+    expect(v.missing).toEqual(expect.arrayContaining(["Y2", "Y3"]));
+  });
+});
