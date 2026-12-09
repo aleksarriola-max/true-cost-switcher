@@ -1,25 +1,27 @@
-export interface CuratedRecord {
-  record_type: "instrument" | "venue_fee" | "tax_rule";
-  key: string;
-  data: Record<string, unknown>;
-  source_url: string;
-  retrieved_at: string;
-  last_reviewed: string;
-  confidence: "verified" | "secondary" | "unconfirmed";
-  notes: string | null;
-}
+import type { CuratedRow, Quote, VenueKey } from "./price";
 
-export type LoadStatus = { kind: "live"; records: CuratedRecord[] } | { kind: "unavailable"; reason: string };
+export type LoadStatus = { kind: "live"; records: CuratedRow[] } | { kind: "unavailable"; reason: string };
 
 /** Reads curated records from the Worker API. If it does not answer, say so. Never a guess. */
 export async function loadCurated(): Promise<LoadStatus> {
   try {
     const res = await fetch("/api/curated");
     if (!res.ok) return { kind: "unavailable", reason: `The data service answered ${res.status}.` };
-    const body = (await res.json()) as { records: CuratedRecord[] };
+    const body = (await res.json()) as { records: CuratedRow[] };
     return { kind: "live", records: body.records };
   } catch {
     return { kind: "unavailable", reason: "The data service did not answer." };
+  }
+}
+
+/** One cached order-book snapshot. Null when the source is down: the receipt then shows the line as unknown. */
+export async function loadQuote(venue: VenueKey, pair: string): Promise<Quote | null> {
+  try {
+    const res = await fetch(`/api/quotes?venue=${venue}&pair=${pair}`);
+    if (!res.ok) return null;
+    return (await res.json()) as Quote;
+  } catch {
+    return null;
   }
 }
 

@@ -324,3 +324,47 @@ describe("Other rules from Spec v2", () => {
     expect(v.C).toBe("0.30");
   });
 });
+
+describe("Phase 3 engine additions", () => {
+  it("a tax-free conversion sets T = 0 with a reason and C = 0 when nothing is sold or bought", () => {
+    const na = (reason: string) => ({ state: "na" as const, reason });
+    const v = evaluate({
+      amount: "10000",
+      holdingYears: "5",
+      fX: "0.0004",
+      fY: "0.0003",
+      sell: { X1: na("conversion"), X3: na("conversion") },
+      buy: { Y2: na("conversion") },
+      tax: { account: "conversion" },
+    });
+    expect(line(v, "T").state).toBe("zero");
+    expect(line(v, "T").reason).toContain("Confirm");
+    expect(v.C).toBe("0.00");
+    expect(v.S).toBe("1.00");
+    expect(v.class).toBe("PAYS_BACK");
+    expect(v.headline).toBe("Pays back at once; ahead by $5.00");
+  });
+  it("Stage 1 (tax skipped) is a fees-only receipt: T is n/a and out of the sum", () => {
+    const v = evaluate(vector2({ tax: { account: "skipped" } }));
+    expect(line(v, "T").state).toBe("na");
+    expect(line(v, "T").reason).toContain("fees only");
+    expect(v.C).toBe("20.00");
+  });
+  it("shows the annual rates as receipt lines with source and date, and flags a stale curated rate", () => {
+    const v = evaluate(
+      vector2({
+        context: { now: "2026-12-09" },
+        feeMeta: {
+          fX: { kind: "curated", asOf: "2025-04-29", source: { name: "Prospectus", url: "https://example.org/p" } },
+          fY: { kind: "curated", asOf: "2026-12-09" },
+        },
+      }),
+    );
+    const fx = v.derived.find((l) => l.id === "F_X")!;
+    expect(fx.inputs.rate).toBe("0.75%");
+    expect(fx.stale).toBe(true);
+    expect(fx.source?.name).toBe("Prospectus");
+    expect(v.flags).toContain("STALE_CURATED");
+    expect(v.derived.find((l) => l.id === "F_Y")!.stale).toBeUndefined();
+  });
+});

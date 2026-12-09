@@ -1,0 +1,175 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildInput, price, conversionAvailable, type Ctx, type CuratedRow, type FormState, type Quote } from "../src/lib/price";
+import { D } from "../src/engine/money";
+
+// The single source of truth: apply the real D1 migrations to an in-memory SQLite and read the curated rows.
+function curatedFromMigrations(): CuratedRow[] {
+  const db = new DatabaseSync(":memory:");
+  for (const f of readdirSync("cloudflare/migrations").sort()) db.exec(readFileSync(`cloudflare/migrations/${f}`, "utf8"));
+  return (db.prepare("SELECT * FROM curated_records").all() as any[]).map((r) => ({ ...r, data: JSON.parse(r.data) }));
+}
+
+const NOW = "2026-12-09T19:30:00Z";
+const levels = (start: number, step: number, n: number, size = "0.5") => Array.from({ length: n }, (_, i) => [(start + i * step).toFixed(2), size] as [string, string]);
+const quote = (venue: Quote["venue"], key: string): Quote => ({
+  venue,
+  pair: `${key}-USD`,
+  best_bid: 50000,
+  best_ask: 50010,
+  bids: levels(50000, -10, 40),
+  asks: levels(50010, 10, 40),
+  source_url: "https://example.org/book",
+  fetched_at: "2026-12-09T19:29:30Z",
+  stale: false,
+});
+
+const ctx = (quotes: Quote[] = []): Ctx => ({ curated: curatedFromMigrations(), quotes, now: NOW });
+
+const form = (over: Partial<FormState> = {}): FormState => ({
+  x: "BTC",
+  y: "IBIT",
+  xVenue: "coinbase",
+  yVenue: "coinbase",
+  amount: "10000",
+  holdingYears: "5",
+  commissionUsd: "0",
+  spreadX: "",
+  spreadY: "",
+  useConversion: false,
+  tax: {
+    enabled: true,
+    account: "taxable",
+    basis: "6000",
+    term: "long",
+    longTermRate: "15",
+    shortTermRate: "",
+    niit: false,
+    stateRate: "",
+    lossUsable: "yes",
+    deferralGrowth: "",
+  },
+  ...over,
+});
+
+describe("migrations are the curated source", () => {
+  it("VFIAX carries verified zero fees from the SEC prospectus", () => {
+    const v = ctx().curated.find((r) => r.key === "VFIAX")!;
+    expect(v.data.exit_fee).toBe("0");
+    expect(v.data.purchase_fee).toBe("0");
+    expect(v.confidence).toBe("verified");
+    expect(v.source_url).toContain("sec.gov");
+  });
+});
+
+describe("BTC to IBIT on Coinbase", () => {
+  it("is INCOMPLETE until the ETF spread is entered (IBIT's spread is not in the curated data)", () => {
+    const r = price(form(), ctx([quote("coinbase", "BTC")]));
+    expect(r.verdict?.class).toBe("INCOMPLETE");
+    expect(r.verdict?.missing).toEqual(["Y2"]);
+  });
+
+  it("prices every line once the user enters the spread, and the total adds up from the lines", () => {
+    const r = price(form({ spreadY: "0.02" }), ctx([quote("coinbase", "BTC")]));
+    const v = r.verdict!;
+    expect(v.class).not.toBe("INCOMPLETE");
+    const sum = v.lines.filter((l) => l.state === "value" || l.state === "zero").reduce((a, l) => a.plus(l.value!), new D(0));
+    expect(v.C).toBe(sum.toFixed(2));
+    // Coinbase taker fee 0.90% of $10,000, from the curated row with its source and date.
+    const x1 = v.lines.find((l) => l.id === "X1")!;
+    expect(x1.value).toBe("90.00");
+    expect(x1.kind).toBe("curated");
+    expect(x1.source?.url).toContain("coinbase.com");
+    // Half spread is $5 per BTC at $50,005 mid: 10,000 / 50,000 = 0.2 BTC -> $1.00.
+    expect(v.lines.find((l) => l.id === "X3")!.kind).toBe("fetched");
+    expect(v.flags).toContain("UNPRICED");
+    expect(v.flags).toContain("TAX_DOMINANT");
+  });
+
+  it("is INCOMPLETE with the missing lines named when the quote is unavailable", () => {
+    const r = price(form({ spreadY: "0.02" }), ctx([]));
+    expect(r.verdict?.class).toBe("INCOMPLETE");
+    expect(r.verdict?.missing).toEqual(expect.arrayContaining(["X3", "X4"]));
+  });
+
+  it("marks a quote older than 60 seconds as stale", () => {
+    const old = { ...quote("coinbase", "BTC"), fetched_at: "2026-12-09T19:20:00Z" };
+    const v = price(form({ spreadY: "0.02" }), ctx([old])).verdict!;
+    expect(v.lines.find((l) => l.id === "X3")!.stale).toBe(true);
+    expect(v.flags).toContain("ESTIMATE");
+  });
+
+  it("Stage 1 (tax off) is a fees-only receipt", () => {
+    const f = form({ spreadY: "0.02" });
+    f.tax.enabled = false;
+    const v = price(f, ctx([quote("coinbase", "BTC")])).verdict!;
+    expect(v.lines.find((l) => l.id === "T")!.state).toBe("na");
+    expect(v.flags).not.toContain("TAX_DOMINANT");
+  });
+
+  it("buy-side lines are walked at the cash for Y (second pass), not at the original amount", () => {
+    const f = form({ x: "IBIT", y: "BTC", spreadX: "0.02" });
+    const q = quote("coinbase", "BTC");
+    q.asks = [["50010.00", "0.01"], ["60000.00", "5"]]; // thin touch: 0.01 BTC = $500.10, then a much worse level
+    const r = price(f, ctx([q]));
+    const cash = new D(r.verdict!.derived.find((l) => l.id === "CASH_Y")!.value!);
+    expect(cash.lt(10000)).toBe(true);
+    const y3 = r.verdict!.lines.find((l) => l.id === "Y3")!;
+    // Slippage walks the thin touch into $60,000: only the part beyond $500.10 pays the worse price.
+    const qty2 = cash.minus(500.1).div(60000);
+    const expected = qty2.mul(60000 - 50010).toDecimalPlaces(2).toFixed(2);
+    expect(y3.value).toBe(expected);
+  });
+});
+
+describe("VFIAX to VOO", () => {
+  const f = (over: Partial<FormState> = {}) => form({ x: "VFIAX", y: "VOO", useConversion: true, ...over });
+
+  it("conversion is available only for the same-issuer, same-exposure ETF twin", () => {
+    expect(conversionAvailable(f(), ctx())).toBe(true);
+    expect(conversionAvailable(f({ y: "IBIT" }), ctx())).toBe(false);
+  });
+
+  it("tax-free conversion: C = 0.00, the saving is the fee difference, pays back at once", () => {
+    const v = price(f(), ctx()).verdict!;
+    expect(v.C).toBe("0.00");
+    expect(v.S).toBe("1.00"); // (0.04% - 0.03%) x $10,000
+    expect(v.class).toBe("PAYS_BACK");
+    expect(v.headline).toContain("Pays back at once");
+    expect(v.lines.find((l) => l.id === "T")!.reason).toContain("Confirm");
+    // Both fees are 2025 figures, so the receipt flags them stale.
+    expect(v.flags).toContain("STALE_CURATED");
+  });
+
+  it("selling at another broker is taxed: needs VOO's spread, then the tax dominates", () => {
+    const base = f({ useConversion: false, tax: { ...form().tax, basis: "6000" } });
+    expect(price(base, ctx()).verdict!.missing).toEqual(["Y2"]);
+    const v = price({ ...base, spreadY: "0.01" }, ctx()).verdict!;
+    expect(v.lines.find((l) => l.id === "X2")!.state).toBe("zero"); // verified zero redemption fee
+    expect(v.lines.find((l) => l.id === "X3")!.state).toBe("na"); // NAV pricing
+    expect(v.flags).toContain("TAX_DOMINANT");
+    expect(v.class).toBe("NOT_WITHIN_HORIZON");
+  });
+});
+
+describe("eligibility and tax rate", () => {
+  it("BUIDL to SGOV fires ELIGIBILITY (qualified purchasers, $5M minimum)", () => {
+    const v = price(form({ x: "BUIDL", y: "SGOV", amount: "10000" }), ctx()).verdict!;
+    expect(v.flags).toContain("ELIGIBILITY");
+  });
+
+  it("combines the long-term rate, NIIT and state rate into one rate shown on the T line", () => {
+    const f = form({ spreadY: "0.02" });
+    f.tax.niit = true;
+    f.tax.stateRate = "5";
+    const r = price(f, ctx([quote("coinbase", "BTC")]));
+    expect(r.built.taxRate?.total).toBe("0.238"); // 15% + 3.8% + 5%
+    expect(r.verdict!.lines.find((l) => l.id === "T")!.inputs.rate).toBe("23.8%");
+  });
+
+  it("rejects the same instrument twice and a non-positive amount", () => {
+    expect(buildInput(form({ y: "BTC" }), ctx()).errors.join(" ")).toContain("different");
+    expect(buildInput(form({ amount: "0" }), ctx()).errors.join(" ")).toContain("amount");
+  });
+});

@@ -55,7 +55,11 @@ export type LineSpec =
   | ({ state: "unknown"; rateRange?: [string, string]; usdRange?: [string, string] } & LineMeta);
 
 export interface TaxInput {
-  account: "taxable" | "advantaged" | "non_us";
+  /**
+   * taxable: needs basis and rate. advantaged: T = 0. non_us: no estimate. conversion: tax-free share-class
+   * conversion at the fund company, T = 0 (confirm with the provider). skipped: Stage 1, a fees-only receipt.
+   */
+  account: "taxable" | "advantaged" | "non_us" | "conversion" | "skipped";
   /** Cost basis in USD, or "unknown" for a range from zero gain to zero basis. Required when taxable. */
   basis?: string;
   /** Combined rate as a decimal fraction (the caller picks short or long term, adds NIIT and state). */
@@ -89,6 +93,8 @@ export interface SwitchInput {
   sell?: Partial<Record<SellId, LineSpec>>;
   buy?: Partial<Record<BuyId, LineSpec>>;
   tax: TaxInput;
+  /** Where the two annual rates came from, so the receipt can show source and date and flag stale curated rates. */
+  feeMeta?: { fX?: LineMeta & { label?: string }; fY?: LineMeta & { label?: string } };
   context?: ContextInput;
 }
 

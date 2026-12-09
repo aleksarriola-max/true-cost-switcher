@@ -7,6 +7,7 @@ import type {
   DeferralView,
   Flag,
   LineKind,
+  LineMeta,
   LineSpec,
   ReceiptLine,
   RuleFired,
@@ -256,6 +257,24 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
       inputs: {},
       reason: "Tax-advantaged account (IRA, 401k, HSA)",
     };
+  } else if (tax.account === "conversion") {
+    taxLine = {
+      ...taxCommon,
+      kind: "curated",
+      state: "zero",
+      value: "0.00",
+      formula: "Tax-free share-class conversion: nothing is sold",
+      inputs: {},
+      reason: "Tax-free conversion at the fund company. Confirm eligibility with the provider.",
+    };
+  } else if (tax.account === "skipped") {
+    taxLine = {
+      ...taxCommon,
+      state: "na",
+      formula: "Tax not entered",
+      inputs: {},
+      reason: "Tax not entered yet: this receipt shows fees only",
+    };
   } else if (tax.account === "non_us") {
     taxLine = {
       ...taxCommon,
@@ -346,12 +365,34 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
   const S = cents(fX.minus(fY).mul(VY));
   out.S = S;
 
+  const rateLine = (id: string, label: string, rate: Dec, meta: (LineMeta & { label?: string }) | undefined): ReceiptLine => {
+    const stale = isStale(meta, now);
+    if (stale) out.anyStale = true;
+    return {
+      id,
+      label: meta?.label ?? label,
+      state: rate.isZero() ? "zero" : "value",
+      formula: `${pct(rate)} a year`,
+      inputs: { rate: pct(rate) },
+      kind: meta?.kind ?? "user",
+      ...(meta?.source ? { source: meta.source } : {}),
+      asOf: meta?.asOf ?? asOfDefault,
+      ...(stale ? { stale: true } : {}),
+      ...(rate.isZero() ? { reason: "Real zero: no annual fee on this holding" } : {}),
+    };
+  };
+  const rateLines = [
+    rateLine("F_X", "Annual holding cost of X", fX, input.feeMeta?.fX),
+    rateLine("F_Y", "Annual holding cost of Y", fY, input.feeMeta?.fY),
+  ];
+
   out.derived = [
     derivedLine("P", "Net proceeds", P, `${plain(A)} − ${plain(cSell)} (sale costs X1 to X6)`, { A: money(A), sale_costs: money(cSell) }, asOfDefault),
     derivedLine("CASH_Y", "Cash for Y", cashY, `${plain(P)} − ${plain(T.gt(0) ? T : 0)} (tax paid from proceeds)`, { P: money(P), tax_paid: money(T.gt(0) ? T : 0) }, asOfDefault),
     derivedLine("V_Y", "Invested in Y", VY, `${plain(cashY)} − ${plain(entry)} (entry costs Y1 to Y5)`, { cash_for_Y: money(cashY), entry_costs: money(entry) }, asOfDefault),
     derivedLine("C", "Total switch cost", C, "Sum of the lines in state value or zero", { lines: out.lines.filter((l) => l.state === "value" || l.state === "zero").map((l) => l.id).join("+") }, asOfDefault),
     derivedLine("S", "Annual saving", S, `(${pct(fX)} − ${pct(fY)}) × ${plain(VY)}`, { f_X: pct(fX), f_Y: pct(fY), V_Y: money(VY) }, asOfDefault),
+    ...rateLines,
   ];
   return out;
 }
@@ -359,8 +400,8 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
 function mergeLines(a: ReceiptLine[], b: ReceiptLine[]): ReceiptLine[] {
   return a.map((la, i) => {
     const lb = b[i] as ReceiptLine;
-    const va = la.state === "value" || la.state === "zero" ? new D(la.value as string) : null;
-    const vb = lb.state === "value" || lb.state === "zero" ? new D(lb.value as string) : null;
+    const va = (la.state === "value" || la.state === "zero") && la.value !== undefined ? new D(la.value) : null;
+    const vb = (lb.state === "value" || lb.state === "zero") && lb.value !== undefined ? new D(lb.value) : null;
     if (va === null || vb === null || va.eq(vb)) return la;
     const [lo, hi] = va.lt(vb) ? [va, vb] : [vb, va];
     const { value: _drop, reason: _r, ...rest } = la;
