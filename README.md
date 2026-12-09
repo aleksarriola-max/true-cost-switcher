@@ -6,7 +6,7 @@ Prices the real cost of switching between two holdings (crypto, tokenized fund, 
 
 ## Status
 
-Phase 1 (verdict engine) and Phase 2 (repo and data layer) are complete. Live: https://true-cost-switcher.aleksarriola.workers.dev. Spec: True-Cost Switcher Spec v2.
+Phases 1 (verdict engine), 2 (repo and data layer) and 3 (switcher form, receipt, share link) are complete; Phase 4 (polish) is in progress. Live: https://true-cost-switcher.aleksarriola.workers.dev. Spec: True-Cost Switcher Spec v2.
 
 - `src/engine`: pure TypeScript, decimal math, no floats. Inputs in, verdict object and receipt lines out.
 - `test`: test vectors 1 to 10 from the spec (to the cent) and invariants 1 to 5 as property tests.
@@ -40,3 +40,9 @@ npm run build && npx wrangler dev --local
 ```
 
 Deploy: connect the repo in the Cloudflare dashboard (Workers Builds) with build command `npm run build` and deploy command `npx wrangler deploy && npx wrangler d1 migrations apply DB --remote`. The first deploy creates the D1 database; the migrations then create the tables and load the curated rows. Re-running is safe. To refresh curated data, edit the seed migration (or add a new one) and push.
+
+## Using it (Phase 3)
+
+Pick two holdings, an amount and a holding period. Every receipt line shows its formula, source and date; a missing source is shown as unknown and the result is Incomplete, never a guess. Tax is optional (Stage 2). Order books are read live from Coinbase, Kraken or Binance.US and walked at your size in the browser, so the amount never reaches a server. Share links keep your inputs in the URL fragment.
+
+Known gaps: Coinbase fee tier unconfirmed; VFIAX/VOO expense ratios are from April 2025 (flagged stale); IBIT spread and short-term tax brackets are not built in (enter your own); transfer and withdrawal fees are not priced.

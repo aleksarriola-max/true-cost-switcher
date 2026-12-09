@@ -1,6 +1,11 @@
 import type { ReceiptLine, Verdict } from "../engine";
 
-const usd = (v?: string | null) => (v == null ? "n/a" : `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const usd = (v?: string | null) => {
+  if (v == null) return "n/a";
+  const n = Number(v);
+  const body = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? "-" : ""}$${body}`;
+};
 
 const LABEL: Record<string, string> = {
   PAYS_BACK: "Pays back",
