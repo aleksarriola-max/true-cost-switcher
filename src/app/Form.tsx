@@ -42,9 +42,10 @@ export function Form({ form, setForm, curated, now }: Props) {
             <label className={hint} htmlFor={`venue-${which}`}>{which === "x" ? "Held on" : "Will be held on"}</label>
             <select id={`venue-${which}`} className={input} value={form[venueKey]} onChange={(e) => set({ [venueKey]: e.target.value } as Partial<FormState>)}>
               {(Object.keys(VENUE_LABEL) as VenueKey[]).map((v) => (
-                <option key={v} value={v}>{VENUE_LABEL[v]} (lowest tier, taker orders)</option>
+                <option key={v} value={v}>{VENUE_LABEL[v]}</option>
               ))}
             </select>
+            <p className={hint}>Priced at the lowest fee tier, as a market (taker) order.</p>
           </div>
         )}
         {inst?.data.eligibility === "qualified_purchasers" && (
