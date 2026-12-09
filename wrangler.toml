@@ -9,9 +9,9 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
-# Create with: npx wrangler d1 create true-cost-switcher, then paste the database_id below.
+# Wrangler creates this database on first deploy (automatic provisioning), so no database_id is needed.
+# Migrations (schema, then the curated seed) are applied by the deploy command: see README.
 [[d1_databases]]
 binding = "DB"
 database_name = "true-cost-switcher"
-database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "cloudflare/migrations"
