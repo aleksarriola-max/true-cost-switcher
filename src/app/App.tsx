@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { loadCurated, loadQuote, type LoadStatus } from "../lib/data";
 import { neededQuotes, price, type Ctx, type FormState, type Quote } from "../lib/price";
-import { decodeShare, encodeShare } from "../lib/share";
+import { compactLines, decodeShare, diffLines, encodeShare } from "../lib/share";
 import { addSaved, loadSaved, removeSaved, type SavedSwitch } from "../lib/saved";
 import { Form } from "./Form";
 import { Receipt } from "./Receipt";
@@ -18,6 +18,8 @@ const money = (v: string | null) => (v === null ? "n/a" : `$${Number(v).toLocale
 
 function Changes({ snap, v, now }: { snap: NonNullable<ReturnType<typeof decodeShare>>["snap"] & object; v: NonNullable<ReturnType<typeof price>["verdict"]>; now: string }) {
   const nowClass = v.class ?? "INCOMPLETE";
+  const changed = diffLines(snap.lines, compactLines(v.lines));
+  const labels = new Map(v.lines.map((l) => [l.id, l.label]));
   const same = snap.verdict === nowClass && snap.C === v.C && snap.S === v.S;
   return (
     <section aria-label="Change since saved" className="rounded border border-slate-300 p-3 text-sm">
@@ -28,6 +30,15 @@ function Changes({ snap, v, now }: { snap: NonNullable<ReturnType<typeof decodeS
         Now ({now.slice(0, 16).replace("T", " ")} UTC): {nowClass}, cost {money(v.C)}, yearly saving {money(v.S)}.
       </p>
       <p className="mt-1">{same ? "Nothing has changed." : "The numbers or the result changed because prices, fees or reference data moved."}</p>
+      {changed.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {changed.map((c) => (
+            <li key={c.id}>
+              {c.id} {labels.get(c.id) ?? ""}: {money(c.before)} then, {money(c.after)} now
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -68,7 +79,7 @@ export function App() {
   }, [status, records, form, ctx]);
 
   const share = async () => {
-    const s = priced?.verdict ? { at: now, verdict: priced.verdict.class ?? "INCOMPLETE", C: priced.verdict.C, S: priced.verdict.S } : null;
+    const s = priced?.verdict ? { at: now, verdict: priced.verdict.class ?? "INCOMPLETE", C: priced.verdict.C, S: priced.verdict.S, lines: compactLines(priced.verdict.lines) } : null;
     const url = `${location.origin}${location.pathname}#${encodeShare(form, s)}`;
     history.replaceState(null, "", url);
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the URL is in the address bar */ }
@@ -82,7 +93,7 @@ export function App() {
       name: `${form.x} to ${form.y}, $${form.amount}`,
       savedAt: now,
       form,
-      snap: { at: now, verdict: v.class ?? "INCOMPLETE", C: v.C, S: v.S },
+      snap: { at: now, verdict: v.class ?? "INCOMPLETE", C: v.C, S: v.S, lines: compactLines(v.lines) },
     };
     const r = addSaved(saved, entry);
     setSaved(r.list);

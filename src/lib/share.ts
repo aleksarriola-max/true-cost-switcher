@@ -6,6 +6,17 @@ export interface Snapshot {
   verdict: string;
   C: string | null;
   S: string | null;
+  /** Compact receipt: line id and its value (null when unknown or not applicable). Optional so older saves still load. */
+  lines?: { id: string; v: string | null }[];
+}
+
+export const compactLines = (lines: { id: string; state: string; value?: string }[]): { id: string; v: string | null }[] =>
+  lines.map((l) => ({ id: l.id, v: l.state === "value" || l.state === "zero" ? (l.value ?? null) : null }));
+
+export function diffLines(then: { id: string; v: string | null }[] | undefined, now: { id: string; v: string | null }[]): { id: string; before: string | null; after: string | null }[] {
+  if (!then) return [];
+  const prev = new Map(then.map((l) => [l.id, l.v]));
+  return now.filter((l) => prev.has(l.id) && prev.get(l.id) !== l.v).map((l) => ({ id: l.id, before: prev.get(l.id) ?? null, after: l.v }));
 }
 
 const toB64 = (s: string): string => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

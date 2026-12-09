@@ -33,3 +33,13 @@ describe("saved switches", () => {
     expect(addSaved([], mk("x")).ok).toBe(false);
   });
 });
+
+import { compactLines, diffLines } from "../src/lib/share";
+describe("per-line change", () => {
+  it("lists only lines whose value changed, ignores new lines and older saves", () => {
+    const then = compactLines([{ id: "X1", state: "value", value: "90.00" }, { id: "X3", state: "value", value: "1.00" }, { id: "T", state: "na" }]);
+    const now = compactLines([{ id: "X1", state: "value", value: "90.00" }, { id: "X3", state: "value", value: "2.50" }, { id: "T", state: "value", value: "10.00" }, { id: "Y9", state: "value", value: "1.00" }]);
+    expect(diffLines(then, now)).toEqual([{ id: "X3", before: "1.00", after: "2.50" }, { id: "T", before: null, after: "10.00" }]);
+    expect(diffLines(undefined, now)).toEqual([]);
+  });
+});
