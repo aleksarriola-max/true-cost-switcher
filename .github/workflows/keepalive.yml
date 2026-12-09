@@ -1,0 +1,27 @@
+# Supabase free projects pause after a period of inactivity. This reads one row twice a week
+# (public anon key, read-only) and refreshes the static snapshot so the app still opens if the project pauses.
+name: keepalive
+on:
+  schedule:
+    - cron: "17 9 * * 1,4"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Refresh snapshot (also keeps the project awake)
+        run: node scripts/snapshot.mjs
+      - name: Commit snapshot if changed
+        run: |
+          git config user.name "keepalive"
+          git config user.email "keepalive@users.noreply.github.com"
+          git add public/snapshot.json
+          git diff --cached --quiet || (git commit -m "Refresh data snapshot" && git push)

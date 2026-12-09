@@ -5,13 +5,28 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "node scripts/check-no-keys.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check:keys": "node scripts/check-no-keys.mjs"
   },
-  "dependencies": { "decimal.js": "^10.4.3" },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "decimal.js": "^10.4.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "*",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "fast-check": "*",
+    "tailwindcss": "^4.3.5",
     "typescript": "*",
+    "vite": "^8.4.2",
     "vitest": "*"
   }
 }
