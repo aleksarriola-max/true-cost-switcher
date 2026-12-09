@@ -1,9 +1,9 @@
 import type { CuratedRow, FormState, VenueKey } from "../lib/price";
 import { VENUE_LABEL, conversionAvailable } from "../lib/price";
 
-const input = "w-full rounded border border-slate-300 px-2 py-1";
+const input = "w-full rounded border border-slate-400 px-2 py-2 focus:outline-none focus:ring-2 focus:ring-sky-600";
 const label = "block text-sm font-medium text-slate-700";
-const hint = "text-xs text-slate-500";
+const hint = "text-xs text-slate-600";
 
 interface Props {
   form: FormState;

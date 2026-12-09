@@ -38,7 +38,7 @@ const FLAG_TEXT: Record<string, string> = {
 
 function SourceCell({ l }: { l: ReceiptLine }) {
   return (
-    <span className="text-xs text-slate-500">
+    <span className="text-xs text-slate-600">
       {l.source?.url ? (
         <a className="underline" href={l.source.url} target="_blank" rel="noreferrer">{l.source.name}</a>
       ) : (
@@ -85,10 +85,10 @@ export function Receipt({ v, unpriced, taxRate }: { v: Verdict; unpriced: string
 
       {v.C !== null && (
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <div><dt className="text-slate-500">Cost to switch (C)</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.C)}</dd></div>
-          <div><dt className="text-slate-500">Saving per year (S)</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.S)}</dd></div>
-          <div><dt className="text-slate-500">Payback</dt><dd className="text-lg font-semibold">{v.tStarYears ? `${v.tStarYears} years` : "none"}</dd></div>
-          <div><dt className="text-slate-500">Net over your plan</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.N)}</dd></div>
+          <div><dt className="text-slate-600">Cost to switch (C)</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.C)}</dd></div>
+          <div><dt className="text-slate-600">Saving per year (S)</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.S)}</dd></div>
+          <div><dt className="text-slate-600">Payback</dt><dd className="text-lg font-semibold">{v.tStarYears ? `${v.tStarYears} years` : "none"}</dd></div>
+          <div><dt className="text-slate-600">Net over your plan</dt><dd className="text-lg font-semibold tabular-nums">{usd(v.N)}</dd></div>
         </dl>
       )}
 

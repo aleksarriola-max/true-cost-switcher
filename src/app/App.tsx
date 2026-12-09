@@ -54,13 +54,14 @@ export function App() {
   const tax = records.find((r) => r.record_type === "tax_rule");
 
   return (
-    <div className="mx-auto max-w-3xl p-6 font-sans text-slate-900">
+    <div className="mx-auto max-w-3xl p-4 font-sans text-slate-900 sm:p-6">
+      <a href="#main" className="sr-only focus:not-sr-only focus:underline">Skip to the calculator</a>
       <header className="mb-6">
         <h1 className="text-2xl font-semibold">True-Cost Switcher</h1>
         <p className="text-slate-600">What it costs to switch, and whether the lower holding cost repays it.</p>
       </header>
 
-      <main className="space-y-6">
+      <main id="main" className="space-y-6">
         {status === null && <p>Loading…</p>}
         {status?.kind === "unavailable" && <p className="rounded bg-amber-50 p-3 text-amber-800">Data unavailable: {status.reason} No numbers are shown without a source.</p>}
         {status?.kind === "live" && (
@@ -71,7 +72,7 @@ export function App() {
             {snap && (
               <p className="text-xs text-slate-500">Shared result: calculated {snap.at.slice(0, 19).replace("T", " ")} ({snap.verdict}); the receipt above was recalculated now at {now.slice(0, 19).replace("T", " ")}.</p>
             )}
-            <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm" onClick={share}>
+            <button type="button" className="rounded border border-slate-400 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={share}>
               {copied ? "Link copied" : "Copy share link"}
             </button>
             {tax && (
@@ -85,7 +86,7 @@ export function App() {
         )}
       </main>
 
-      <footer className="mt-8 border-t border-slate-200 pt-3 text-xs text-slate-500">{DISCLAIMER}</footer>
+      <footer className="mt-8 border-t border-slate-200 pt-3 text-xs text-slate-600">{DISCLAIMER}</footer>
     </div>
   );
 }
