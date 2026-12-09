@@ -14,10 +14,28 @@ const DEFAULT_FORM: FormState = {
   tax: { enabled: false, account: "taxable", basis: "", term: "long", longTermRate: "15", shortTermRate: "", niit: false, stateRate: "", lossUsable: "yes", deferralGrowth: "" },
 };
 
+const money = (v: string | null) => (v === null ? "n/a" : `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+function Changes({ snap, v, now }: { snap: NonNullable<ReturnType<typeof decodeShare>>["snap"] & object; v: NonNullable<ReturnType<typeof price>["verdict"]>; now: string }) {
+  const nowClass = v.class ?? "INCOMPLETE";
+  const same = snap.verdict === nowClass && snap.C === v.C && snap.S === v.S;
+  return (
+    <section aria-label="Change since saved" className="rounded border border-slate-300 p-3 text-sm">
+      <h2 className="font-medium">Since this result was saved</h2>
+      <p className="text-slate-600">
+        Then ({snap.at.slice(0, 16).replace("T", " ")} UTC): {snap.verdict}, cost {money(snap.C)}, yearly saving {money(snap.S)}.
+        <br />
+        Now ({now.slice(0, 16).replace("T", " ")} UTC): {nowClass}, cost {money(v.C)}, yearly saving {money(v.S)}.
+      </p>
+      <p className="mt-1">{same ? "Nothing has changed." : "The numbers or the result changed because prices, fees or reference data moved."}</p>
+    </section>
+  );
+}
+
 export function App() {
   const [status, setStatus] = useState<LoadStatus | null>(null);
   const [form, setForm] = useState<FormState>(() => decodeShare(location.hash)?.form ?? DEFAULT_FORM);
-  const [snap] = useState(() => decodeShare(location.hash)?.snap ?? null);
+  const [snap, setSnap] = useState(() => decodeShare(location.hash)?.snap ?? null);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [now, setNow] = useState(() => new Date().toISOString());
   const [copied, setCopied] = useState(false);
@@ -90,9 +108,7 @@ export function App() {
             {priced?.errors.length ? <p className="text-sm text-rose-700">{priced.errors.join(" ")}</p> : null}
             {priced?.verdict && loadedKey !== needKey && <p role="status" className="text-sm text-slate-600">Loading live prices…</p>}
             {priced?.verdict && loadedKey === needKey && <Receipt v={priced.verdict} unpriced={priced.built.input.context?.unpriced ?? []} taxRate={priced.built.taxRate} />}
-            {snap && (
-              <p className="text-xs text-slate-500">Shared result: calculated {snap.at.slice(0, 19).replace("T", " ")} ({snap.verdict}); the receipt above was recalculated now at {now.slice(0, 19).replace("T", " ")}.</p>
-            )}
+            {snap && priced?.verdict && loadedKey === needKey && <Changes snap={snap} v={priced.verdict} now={now} />}
             <button type="button" className="rounded border border-slate-400 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={share}>
               {copied ? "Link copied" : "Copy share link"}
             </button>
@@ -116,7 +132,7 @@ export function App() {
                         </span>
                       </span>
                       <span className="space-x-2">
-                        <button type="button" className="rounded border border-slate-400 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={() => setForm(sv.form)}>Load</button>
+                        <button type="button" className="rounded border border-slate-400 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={() => { setForm(sv.form); setSnap(sv.snap); }}>Load</button>
                         <button type="button" className="rounded border border-slate-400 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={() => setSaved(removeSaved(saved, sv.id))}>Delete</button>
                       </span>
                     </li>
