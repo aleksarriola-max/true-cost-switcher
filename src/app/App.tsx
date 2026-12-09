@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { loadCurated, loadQuote, type LoadStatus } from "../lib/data";
 import { neededQuotes, price, type Ctx, type FormState, type Quote } from "../lib/price";
 import { decodeShare, encodeShare } from "../lib/share";
+import { addSaved, loadSaved, removeSaved, type SavedSwitch } from "../lib/saved";
 import { Form } from "./Form";
 import { Receipt } from "./Receipt";
 
@@ -21,6 +22,8 @@ export function App() {
   const [now, setNow] = useState(() => new Date().toISOString());
   const [copied, setCopied] = useState(false);
   const [loadedKey, setLoadedKey] = useState("");
+  const [saved, setSaved] = useState<SavedSwitch[]>(() => loadSaved());
+  const [saveNote, setSaveNote] = useState("");
 
   useEffect(() => { void loadCurated().then(setStatus); }, []);
   const records = status?.kind === "live" ? status.records : [];
@@ -53,6 +56,21 @@ export function App() {
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the URL is in the address bar */ }
   };
 
+  const save = () => {
+    if (!priced?.verdict) return;
+    const v = priced.verdict;
+    const entry: SavedSwitch = {
+      id: `${Date.now()}`,
+      name: `${form.x} to ${form.y}, $${form.amount}`,
+      savedAt: now,
+      form,
+      snap: { at: now, verdict: v.class ?? "INCOMPLETE", C: v.C, S: v.S },
+    };
+    const r = addSaved(saved, entry);
+    setSaved(r.list);
+    setSaveNote(r.ok ? "Saved in this browser." : "Could not save: browser storage is unavailable.");
+  };
+
   const tax = records.find((r) => r.record_type === "tax_rule");
 
   return (
@@ -78,6 +96,34 @@ export function App() {
             <button type="button" className="rounded border border-slate-400 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={share}>
               {copied ? "Link copied" : "Copy share link"}
             </button>
+            <button type="button" className="ml-2 rounded border border-slate-400 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={save} disabled={!priced?.verdict}>
+              Save this switch
+            </button>
+            {saveNote && <span role="status" className="ml-2 text-xs text-slate-600">{saveNote}</span>}
+            {saved.length > 0 && (
+              <section aria-label="Saved switches">
+                <h2 className="mb-1 font-medium">Saved switches</h2>
+                <p className="mb-2 text-xs text-slate-600">Stored only in this browser. Loading one recalculates it with today's data.</p>
+                <ul className="divide-y divide-slate-200 rounded border border-slate-200">
+                  {saved.map((sv) => (
+                    <li key={sv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                      <span>
+                        <span className="font-medium">{sv.name}</span>
+                        <span className="block text-xs text-slate-600">
+                          Saved {sv.savedAt.slice(0, 10)}: {sv.snap.verdict}
+                          {sv.snap.C !== null ? `, cost $${sv.snap.C}` : ""}
+                          {sv.snap.S !== null ? `, yearly saving $${sv.snap.S}` : ""}
+                        </span>
+                      </span>
+                      <span className="space-x-2">
+                        <button type="button" className="rounded border border-slate-400 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={() => setForm(sv.form)}>Load</button>
+                        <button type="button" className="rounded border border-slate-400 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-600" onClick={() => setSaved(removeSaved(saved, sv.id))}>Delete</button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {tax && (
               <details className="text-xs text-slate-600">
                 <summary className="cursor-pointer">Tax rules used (reviewed {tax.last_reviewed})</summary>

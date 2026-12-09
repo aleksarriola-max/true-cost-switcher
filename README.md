@@ -46,3 +46,7 @@ Deploy: connect the repo in the Cloudflare dashboard (Workers Builds) with build
 Pick two holdings, an amount and a holding period. Every receipt line shows its formula, source and date; a missing source is shown as unknown and the result is Incomplete, never a guess. Tax is optional (Stage 2). Order books are read live from Coinbase, Kraken or Binance.US and walked at your size in the browser, so the amount never reaches a server. Share links keep your inputs in the URL fragment.
 
 Known gaps: Coinbase fee tier unconfirmed; VFIAX/VOO expense ratios are from April 2025 (flagged stale); IBIT spread and short-term tax brackets are not built in (enter your own); transfer and withdrawal fees are not priced.
+
+## Saved switches (v1.1)
+
+"Save this switch" keeps the inputs and the result at that time in this browser's local storage (up to 20). Nothing is sent to a server. Loading a saved switch recalculates it with today's data.
