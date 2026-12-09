@@ -210,3 +210,23 @@ describe("ETH to ETHA and back", () => {
     expect(v.missing).toEqual(expect.arrayContaining(["Y2", "Y3"]));
   });
 });
+
+describe("bank withdrawal (X6)", () => {
+  it("ACH out of the exchange is a sourced zero, wire adds the venue's flat fee", () => {
+    const q = [quote("coinbase", "BTC")];
+    const ach = price(form(), ctx(q)).verdict!;
+    const x6 = ach.lines.find((l) => l.id === "X6")!;
+    expect(x6.state).toBe("zero");
+    expect(x6.source?.url).toContain("coinbase.com");
+    const wire = price(form({ wire: true }), ctx(q)).verdict!;
+    expect(wire.lines.find((l) => l.id === "X6")!.value).toBe("25.00");
+    // The model counts X6 as a sale cost, so it lowers the taxable gain: 25 less 15% of 25.
+    expect(new D(wire.C!).minus(ach.C!).toFixed(2)).toBe("21.25");
+  });
+  it("Kraken wire is 4 USD, and an ETF sale has no X6 line priced", () => {
+    const k = price(form({ xVenue: "kraken", wire: true }), ctx([quote("kraken", "BTC")])).verdict!;
+    expect(k.lines.find((l) => l.id === "X6")!.value).toBe("4.00");
+    const etf = price(form({ x: "IBIT", y: "BTC" }), ctx([quote("coinbase", "BTC")])).verdict!;
+    expect(etf.lines.find((l) => l.id === "X6")!.state).toBe("na");
+  });
+});

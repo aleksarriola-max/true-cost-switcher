@@ -85,6 +85,12 @@ export function Form({ form, setForm, curated, now }: Props) {
             <input id="commission" inputMode="decimal" className={input} value={form.commissionUsd} onChange={(e) => set({ commissionUsd: e.target.value })} />
             <p className={hint}>Applies to ETFs. Assumed 0; change it if your broker charges.</p>
           </div>
+          {x?.data.instrument_type === "crypto" && (
+            <label className="flex items-start gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" className="mt-1" checked={Boolean(form.wire)} onChange={(e) => set({ wire: e.target.checked })} />
+              <span>Move the cash out of the exchange by wire instead of ACH (ACH is free at all three venues; a wire has a flat fee).</span>
+            </label>
+          )}
           {needSpread(x) && (
             <div>
               <label className={label} htmlFor="spread-x">Bid-ask spread of {x?.key} (percent)</label>

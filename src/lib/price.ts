@@ -40,6 +40,8 @@ export interface FormState {
   spreadX: string;
   spreadY: string;
   useConversion: boolean;
+  /** Move cash out of the exchange by wire instead of ACH (crypto sell side only). */
+  wire?: boolean;
   tax: {
     enabled: boolean; // Stage 2 on
     account: "taxable" | "advantaged" | "non_us";
@@ -231,6 +233,18 @@ export function buildInput(f: FormState, c: Ctx, cashForY?: string): Built {
   const notPriced = "Not priced in this version: withdrawal, wire and brokerage transfer fees are not verified";
   sell.X5 = na(notPriced);
   sell.X6 = na(notPriced);
+  if (x.data.instrument_type === "crypto" && !conversion) {
+    const vf = find(c, "venue_fee", VENUE_FEE_KEY[f.xVenue]);
+    const fee = vf?.data[f.wire ? "wire_withdrawal" : "ach_withdrawal"] as string | undefined;
+    if (vf && fee !== undefined) {
+      sell.X6 = {
+        usd: fee,
+        kind: "curated",
+        asOf: vf.last_reviewed,
+        source: { name: `${VENUE_LABEL[f.xVenue]} ${f.wire ? "wire" : "ACH"} withdrawal to your bank${vf.confidence === "unconfirmed" || vf.confidence === "secondary" ? ", " + vf.confidence : ""}`, url: String(vf.data.bank_withdrawal_source_url ?? vf.source_url) },
+      };
+    }
+  }
   buy.Y4 = na(notPriced);
 
   const fx = holdingCost(x, `Annual holding cost of ${x.key}`);
@@ -282,7 +296,7 @@ export function buildInput(f: FormState, c: Ctx, cashForY?: string): Built {
       ySubstantiallyIdentical: x.data.exposure_group === y.data.exposure_group && y.data.instrument_type !== "crypto",
       stakingExcluded: (x.data.instrument_type === "crypto" && f.x === "ETH") || (y.data.instrument_type === "crypto" && f.y === "ETH"),
       unpriced: [
-        "Transfer, withdrawal and wire fees (not verified)",
+        "Transfer into the new holding, brokerage transfer fees, and any fee your own bank charges (not verified)",
         "Time out of the market and settlement delay",
         "Custody risk",
         "ETF premium or discount to NAV and tracking difference",
