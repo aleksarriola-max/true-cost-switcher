@@ -6,7 +6,7 @@ Prices the real cost of switching between two holdings (crypto, tokenized fund, 
 
 ## Status
 
-Phase 1 (verdict engine) is complete. Phase 2 (repo and data layer) is drafted and needs a Supabase project to finish. Spec: True-Cost Switcher Spec v2.
+Phase 1 (verdict engine) and Phase 2 (repo and data layer) are complete. Live: https://true-cost-switcher.aleksarriola.workers.dev. Spec: True-Cost Switcher Spec v2.
 
 - `src/engine`: pure TypeScript, decimal math, no floats. Inputs in, verdict object and receipt lines out.
 - `test`: test vectors 1 to 10 from the spec (to the cent) and invariants 1 to 5 as property tests.
