@@ -80,6 +80,19 @@ export function Receipt({ v, unpriced, taxRate }: { v: Verdict; unpriced: string
             Range: cost {usd(v.range.low.C)} to {usd(v.range.high.C)}. Because: {v.range.causes.join("; ")}.
           </p>
         )}
+        {v.rulesFired.length > 0 && (
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer">Rules fired</summary>
+            <ul className="mt-1 list-disc pl-5">
+              {v.rulesFired.map((r, i) => (
+                <li key={`${r.rule}-${i}`}>
+                  <span className="font-medium">{r.rule}</span>: {r.detail}
+                  {Object.keys(r.values).length > 0 && <span className="text-xs"> ({Object.entries(r.values).map(([k, val]) => `${k} = ${val}`).join(", ")})</span>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {v.missing.length > 0 && <p className="mt-2 text-sm">Missing: {v.needs.join("; ") || v.missing.join(", ")}.</p>}
       </div>
 

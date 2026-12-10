@@ -6,7 +6,7 @@ Prices the real cost of switching between two holdings (crypto, tokenized fund, 
 
 ## Status
 
-Phases 1 (verdict engine), 2 (repo and data layer) and 3 (switcher form, receipt, share link) are complete; Phase 4 (polish) is in progress. Live: https://true-cost-switcher.aleksarriola.workers.dev. Spec: True-Cost Switcher Spec v2.
+Phases 1 to 4 are built (engine, data layer, switcher and receipt, polish), plus saved switches (v1.1). The one Phase 4 criterion that needs a person, a stranger pricing a switch in under a minute from a link, has not been run yet. Live: https://true-cost-switcher.aleksarriola.workers.dev. Spec: True-Cost Switcher Spec v2.
 
 - `src/engine`: pure TypeScript, decimal math, no floats. Inputs in, verdict object and receipt lines out.
 - `test`: test vectors 1 to 10 from the spec (to the cent) and invariants 1 to 5 as property tests.
@@ -50,3 +50,27 @@ Known gaps: Coinbase fee tier unconfirmed; VFIAX/VOO expense ratios are from Apr
 ## Saved switches (v1.1)
 
 "Save this switch" keeps the inputs and the result at that time in this browser's local storage (up to 20). Nothing is sent to a server. Loading a saved switch recalculates it with today's data.
+
+## Verdict rules
+
+Let C be the cost to switch, S the yearly saving from the lower holding cost, and H the planned holding time in years. N = S x H - C is the net result over the plan.
+
+- PAYS BACK: N is above zero.
+- NOT WITHIN YOUR PLAN: S is above zero and C is above zero, but N is not above zero. It pays back, just later than planned. The receipt shows the payback time.
+- NEVER PAYS BACK: S is zero or negative, or C is zero or negative with no saving.
+- DEPENDS: an unknown cost basis or an unsure loss gives a range, and the two ends fall in different classes.
+- INCOMPLETE: a required line is unknown and has no range. No payback is shown until it is filled in.
+
+Flags never change the class. They warn: TAX_DOMINANT (tax is over half of C), SIZE (order above 1% of daily volume), ESTIMATE, STALE_CURATED (a reference figure not reviewed in 35 days), WAIVER_ENDS, WASH_SALE_RISK, LOSS_USABILITY_ASSUMED, DEFERRAL_FLIPS, ELIGIBILITY, UNPRICED.
+
+Every receipt line carries its formula, its source and its date. A missing source is an unknown line, never a guess. Each result lists the rules that fired.
+
+## Sources
+
+Fees, spreads, expense ratios and tax rules live in `cloudflare/migrations` with a source URL and date on every row (IRS Rev. Proc. 2025-32, issuer fact sheets and fee pages, venue fee pages). Live spreads and slippage come from the public Coinbase, Kraken and Binance.US order books at the moment you look.
+
+## What it is not
+
+It is not advice, and it does not claim to be the only calculator of its kind. Existing tools cover parts of this, for example FINRA's Fund Analyzer for fund fees. This one puts fees, spreads, slippage and an estimate of tax for a specific switch on one receipt.
+
+Not priced: transfer into the new holding, brokerage transfer fees, your bank's own fees, time out of the market, custody risk, ETF premium or discount, tracking difference, future fee changes.
